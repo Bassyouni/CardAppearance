@@ -26,6 +26,8 @@ class MagicViewController: UIViewController {
     // MARK: - Variables
     private let viewModel: MagicViewModelInterface
     private let bag = DisposeBag()
+    private let cardDragBehavior = CardDragBehavior()
+    private var isCardExiting = false
     
     /// Called when the user swipes up with three fingers.
     var onOpenSettings: (() -> Void)?
@@ -104,12 +106,9 @@ class MagicViewController: UIViewController {
     private func setupCardImageView() {
         cardImageView.contentMode = .scaleAspectFit
         cardImageView.isUserInteractionEnabled = true
-        let leftSwipeGesture = UISwipeGestureRecognizer(target: self, action: #selector(didSwipeCardImageView))
-        let rightSwipeGesture = UISwipeGestureRecognizer(target: self, action: #selector(didSwipeCardImageView))
-        leftSwipeGesture.direction = .left
-        rightSwipeGesture.direction = .right
-        cardImageView.addGestureRecognizer(leftSwipeGesture)
-        cardImageView.addGestureRecognizer(rightSwipeGesture)
+        let panGesture = UIPanGestureRecognizer(target: self, action: #selector(didPanCard(_:)))
+        panGesture.maximumNumberOfTouches = 1 // leaves the three-finger swipe for the settings
+        cardImageView.addGestureRecognizer(panGesture)
     }
     
     private func setupSettingsGesture() {
@@ -165,6 +164,9 @@ class MagicViewController: UIViewController {
     }
     
     func showCard(ofType card: CardType) {
+        cardImageView.layer.removeAllAnimations()
+        cardImageView.transform = .identity
+        isCardExiting = false
         cardImageView.image = UIImage(named: card.imageName)
         view.bringSubviewToFront(cardImageView)
         if backgroundView == nil {
@@ -196,7 +198,93 @@ class MagicViewController: UIViewController {
         onOpenSettings?()
     }
     
+    /// The card follows the finger. Let go of it near the middle and it springs back; pull it out of the screen
+    /// (or flick it away) and it slides out and disappears, so the card can be shown again.
+    @objc private func didPanCard(_ pan: UIPanGestureRecognizer) {
+        guard !isCardExiting else { return }
+        let translation = pan.translation(in: view)
+        
+        switch pan.state {
+        case .changed:
+            cardImageView.transform = CGAffineTransform(translationX: translation.x, y: translation.y)
+            if visibleCardFraction(translatedBy: translation) < 0.02 {
+                // Dragged completely out of the screen.
+                finishCardExit(translation: translation, velocity: pan.velocity(in: view))
+            }
+        case .ended, .cancelled:
+            let velocity = pan.velocity(in: view)
+            let fingerNearEdge = !view.bounds.insetBy(dx: 24, dy: 24).contains(pan.location(in: view))
+            let outcome = cardDragBehavior.outcome(visibleFraction: visibleCardFraction(translatedBy: translation),
+                                                   translation: translation,
+                                                   velocity: velocity,
+                                                   fingerNearEdge: fingerNearEdge)
+            switch outcome {
+            case .exit:
+                finishCardExit(translation: translation, velocity: velocity)
+            case .snapBack:
+                UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.75, initialSpringVelocity: 0,
+                               options: [.allowUserInteraction]) {
+                    self.cardImageView.transform = .identity
+                }
+            }
+        default:
+            break
+        }
+    }
+    
+    /// Where the visible card is on screen after being dragged by `translation`.
+    private func cardRect(translatedBy translation: CGPoint) -> CGRect? {
+        guard let image = cardImageView.image, image.size.width > 0, image.size.height > 0 else { return nil }
+        let bounds = cardImageView.bounds
+        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        return CGRect(x: cardImageView.center.x - size.width / 2 + translation.x,
+                      y: cardImageView.center.y - size.height / 2 + translation.y,
+                      width: size.width, height: size.height)
+    }
+    
+    private func visibleCardFraction(translatedBy translation: CGPoint) -> CGFloat {
+        guard let rect = cardRect(translatedBy: translation) else { return 1 }
+        return cardDragBehavior.visibleFraction(of: rect, in: view.bounds)
+    }
+    
+    /// Slides the card out the way it was moving, at the speed the finger had when it let go
+    /// (a slow pull leaves slowly, a flick leaves fast), and only as far as needed to clear the screen.
+    private func finishCardExit(translation: CGPoint, velocity: CGPoint) {
+        isCardExiting = true
+        let movingAway = translation.x * velocity.x + translation.y * velocity.y > 0
+        let heading = (hypot(velocity.x, velocity.y) > 120 && movingAway) ? velocity : translation
+        let length = hypot(heading.x, heading.y)
+        let direction = length > 0 ? CGPoint(x: heading.x / length, y: heading.y / length) : CGPoint(x: 0, y: -1)
+        
+        let distance = distanceToClearScreen(translation: translation, direction: direction)
+        let releaseSpeed = movingAway ? hypot(velocity.x, velocity.y) : 0
+        let duration = TimeInterval(min(max(distance / max(releaseSpeed, 1), 0.08), 1.0))
+        
+        UIView.animate(withDuration: duration, delay: 0, options: [.curveLinear], animations: {
+            self.cardImageView.transform = CGAffineTransform(translationX: translation.x + direction.x * distance,
+                                                             y: translation.y + direction.y * distance)
+        }, completion: { _ in
+            self.isCardExiting = false
+            self.didSwipeCardImageView()
+        })
+    }
+    
+    /// How far the card still has to travel along `direction` until it is completely off the screen.
+    private func distanceToClearScreen(translation: CGPoint, direction: CGPoint) -> CGFloat {
+        guard let rect = cardRect(translatedBy: translation) else { return max(view.bounds.width, view.bounds.height) }
+        let screen = view.bounds
+        var candidates: [CGFloat] = []
+        if direction.x > 0.001 { candidates.append((screen.maxX - rect.minX) / direction.x) }
+        if direction.x < -0.001 { candidates.append((screen.minX - rect.maxX) / direction.x) }
+        if direction.y > 0.001 { candidates.append((screen.maxY - rect.minY) / direction.y) }
+        if direction.y < -0.001 { candidates.append((screen.minY - rect.maxY) / direction.y) }
+        // The card is clear as soon as it has left along either axis.
+        return max(candidates.min() ?? 0, 0) + 2
+    }
+    
     @objc func didSwipeCardImageView() {
+        cardImageView.transform = .identity
         cardImageView.image = nil
         view.sendSubviewToBack(cardImageView)
         fakeStatusBar.isHidden = false
