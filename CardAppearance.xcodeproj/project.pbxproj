@@ -37,7 +37,9 @@
 		8CA9C3C424F847B400E13733 /* SceneDelegateRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA9C3C324F847B400E13733 /* SceneDelegateRouterTests.swift */; };
 		8CA9C3C624F849E900E13733 /* SceneDelegateRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA9C3C524F849E900E13733 /* SceneDelegateRouter.swift */; };
 		8CAFBD8C246E09C90044BCE5 /* BatteryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CAFBD8B246E09C90044BCE5 /* BatteryView.swift */; };
+		95544B5142252C49AC0D2341 /* CardDragBehavior.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20C16C05BF8FD73AB44F2F13 /* CardDragBehavior.swift */; };
 		B49377AB41EF4C800A0F76BC /* libPods-CardAppearance.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D9E48D0B62151406DA24CA1C /* libPods-CardAppearance.a */; };
+		C74A82D1B34CAC28BD390EB9 /* CardDragBehaviorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C890C0411AA50F419242D0FF /* CardDragBehaviorTests.swift */; };
 		C87FF92BB292F64CCDC6B149 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2E8F4BEADA2688449FF1E8 /* StatusBarView.swift */; };
 		EB57DC09319F36DF744F0327 /* HomeScreenBackgroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34DB218A86839AC8A847EC7E /* HomeScreenBackgroundView.swift */; };
 /* End PBXBuildFile section */
@@ -53,6 +55,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		20C16C05BF8FD73AB44F2F13 /* CardDragBehavior.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CardDragBehavior.swift; sourceTree = "<group>"; };
 		27EA78DE5234A71979E75BA9 /* libPods-CardAppearanceTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-CardAppearanceTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		27F16AE2A2EDEC773EFB8B63 /* Pods-CardAppearance.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CardAppearance.debug.xcconfig"; path = "Target Support Files/Pods-CardAppearance/Pods-CardAppearance.debug.xcconfig"; sourceTree = "<group>"; };
 		34DB218A86839AC8A847EC7E /* HomeScreenBackgroundView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeScreenBackgroundView.swift; sourceTree = "<group>"; };
@@ -96,6 +99,7 @@
 		8CA9C3C524F849E900E13733 /* SceneDelegateRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegateRouter.swift; sourceTree = "<group>"; };
 		8CAFBD8B246E09C90044BCE5 /* BatteryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryView.swift; sourceTree = "<group>"; };
 		8E9485E7B1ADAE0057F28FA5 /* HomeScreenImageStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeScreenImageStore.swift; sourceTree = "<group>"; };
+		C890C0411AA50F419242D0FF /* CardDragBehaviorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CardDragBehaviorTests.swift; sourceTree = "<group>"; };
 		CB2E8F4BEADA2688449FF1E8 /* StatusBarView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
 		D9E48D0B62151406DA24CA1C /* libPods-CardAppearance.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-CardAppearance.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		EA140E8AC8757143D48A2677 /* Pods-CardAppearanceTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CardAppearanceTests.release.xcconfig"; path = "Target Support Files/Pods-CardAppearanceTests/Pods-CardAppearanceTests.release.xcconfig"; sourceTree = "<group>"; };
@@ -156,6 +160,7 @@
 				8C07FBC52494E08000E97F94 /* CardType.swift */,
 				8C9C0AF124961A4500B3C194 /* SuitType.swift */,
 				8E9485E7B1ADAE0057F28FA5 /* HomeScreenImageStore.swift */,
+				20C16C05BF8FD73AB44F2F13 /* CardDragBehavior.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -173,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				8C07FBC32494DE4100E97F94 /* CardTypeTests.swift */,
+				C890C0411AA50F419242D0FF /* CardDragBehaviorTests.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -485,6 +491,7 @@
 				C87FF92BB292F64CCDC6B149 /* StatusBarView.swift in Sources */,
 				EB57DC09319F36DF744F0327 /* HomeScreenBackgroundView.swift in Sources */,
 				6FD1DF3AD64921E0D66C3B6B /* HomeScreenImageStore.swift in Sources */,
+				95544B5142252C49AC0D2341 /* CardDragBehavior.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -502,6 +509,7 @@
 				8C1E0B1E246CCE2E005E5C95 /* MagicViewControllerTests.swift in Sources */,
 				8C66F8D124C2355C00520C73 /* MagicScreenTypeViewControllerTests.swift in Sources */,
 				8C9C0AF0249609AD00B3C194 /* CreateSecondsUseCaseStub.swift in Sources */,
+				C74A82D1B34CAC28BD390EB9 /* CardDragBehaviorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
