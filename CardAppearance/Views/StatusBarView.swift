@@ -16,7 +16,7 @@ final class StatusBarView: UIView {
     
     let timeLabel = TimeLabel()
     private let style: Style
-    private let signalView = UIImageView()
+    private let signalView = SignalBarsView()
     private let wifiView = UIImageView()
     private let classicBatteryView = BatteryView()
     private let modernBatteryView = ModernBatteryView()
@@ -44,18 +44,12 @@ final class StatusBarView: UIView {
             addSubview(classicBatteryView)
         case .ios27:
             timeLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-            let config = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-            if #available(iOS 16.0, *) {
-                signalView.image = UIImage(systemName: "cellularbars", variableValue: 1, configuration: config)
-            } else {
-                signalView.image = UIImage(systemName: "antenna.radiowaves.left.and.right", withConfiguration: config)
-            }
-            wifiView.image = UIImage(systemName: "wifi", withConfiguration: config)
-            [signalView, wifiView].forEach {
-                $0.tintColor = .white
-                $0.contentMode = .scaleAspectFit
-                addSubview($0)
-            }
+            let wifiConfig = UIImage.SymbolConfiguration(pointSize: 16.5, weight: .semibold)
+            wifiView.image = UIImage(systemName: "wifi", withConfiguration: wifiConfig)
+            wifiView.tintColor = .white
+            wifiView.contentMode = .scaleAspectFit
+            addSubview(signalView)
+            addSubview(wifiView)
             addSubview(modernBatteryView)
         }
     }
@@ -77,28 +71,60 @@ final class StatusBarView: UIView {
         case .ios27:
             // The system centres the time in the area left of the Dynamic Island.
             timeLabel.center = CGPoint(x: width * 0.181, y: centerY)
-            let battery = CGSize(width: 27, height: 13)
+            let battery = CGSize(width: 27.5, height: 14)
             modernBatteryView.frame = CGRect(x: width * (1 - 0.082) - battery.width,
                                              y: centerY - battery.height / 2,
                                              width: battery.width, height: battery.height)
             let wifiSize = wifiView.intrinsicContentSize
-            wifiView.frame = CGRect(x: modernBatteryView.frame.minX - 7 - wifiSize.width,
+            wifiView.frame = CGRect(x: modernBatteryView.frame.minX - 5.5 - wifiSize.width,
                                     y: centerY - wifiSize.height / 2,
                                     width: wifiSize.width, height: wifiSize.height)
-            let signalSize = signalView.intrinsicContentSize
-            signalView.frame = CGRect(x: wifiView.frame.minX - 6 - signalSize.width,
+            let signalSize = SignalBarsView.size
+            signalView.frame = CGRect(x: wifiView.frame.minX - 4.8 - signalSize.width,
                                       y: centerY - signalSize.height / 2,
                                       width: signalSize.width, height: signalSize.height)
         }
     }
 }
 
-/// Battery capsule that mimics the current iOS look: a rounded body filled up to the battery level, and a small nub.
+/// Four rounded signal bars like the system's. Bars above `activeBars` are dimmed.
+final class SignalBarsView: UIView {
+    static let size = CGSize(width: 19.4, height: 13)
+    
+    var activeBars = 4 {
+        didSet { setNeedsDisplay() }
+    }
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func draw(_ rect: CGRect) {
+        let heights: [CGFloat] = [6.1, 9.4, 11.3, 13]
+        let barWidth: CGFloat = 3.3
+        let pitch: CGFloat = 5.4
+        for (index, height) in heights.enumerated() {
+            let bar = CGRect(x: CGFloat(index) * pitch, y: rect.height - height, width: barWidth, height: height)
+            UIColor.white.withAlphaComponent(index < activeBars ? 1 : 0.35).setFill()
+            UIBezierPath(roundedRect: bar, cornerRadius: barWidth / 2).fill()
+        }
+    }
+}
+
+/// Battery that mimics the current iOS look: a dim body, a white fill up to the battery level, the level
+/// number cut out of the fill (so the wallpaper shows through), and a small nub.
 final class ModernBatteryView: UIView {
     
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
+        isOpaque = false
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
     
@@ -107,34 +133,40 @@ final class ModernBatteryView: UIView {
     }
     
     override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
         let level = UIDevice.current.batteryLevel
-        let fraction = CGFloat(level < 0 ? 1 : level) // simulator reports -1
-        let nubWidth: CGFloat = 1.5
-        let body = CGRect(x: 0, y: 0, width: rect.width - nubWidth - 1, height: rect.height)
-        let radius = rect.height * 0.32
+        let fraction = CGFloat(level < 0 ? 1 : level) // the simulator reports -1
+        let nubSize = CGSize(width: 2, height: 5)
+        let nubGap: CGFloat = 1
+        let body = CGRect(x: 0, y: 0, width: rect.width - nubSize.width - nubGap, height: rect.height)
+        let radius = rect.height * 0.3
         
-        let outline = UIBezierPath(roundedRect: body.insetBy(dx: 0.5, dy: 0.5), cornerRadius: radius)
-        UIColor.white.withAlphaComponent(0.35).setStroke()
-        outline.lineWidth = 1
-        outline.stroke()
+        // Dim body, then the white level fill on top of it.
+        UIColor.white.withAlphaComponent(0.35).setFill()
+        UIBezierPath(roundedRect: body, cornerRadius: radius).fill()
         
-        let inset: CGFloat = 1.5
-        let inner = body.insetBy(dx: inset, dy: inset)
-        let fill = CGRect(x: inner.minX, y: inner.minY, width: max(inner.height, inner.width * fraction), height: inner.height)
+        context.saveGState()
+        UIBezierPath(roundedRect: body, cornerRadius: radius).addClip()
         UIColor.white.setFill()
-        UIBezierPath(roundedRect: fill, cornerRadius: radius - inset).fill()
+        let fill = CGRect(x: 0, y: 0, width: body.width * fraction, height: body.height)
+        UIBezierPath(roundedRect: fill, cornerRadius: radius).fill()
+        context.restoreGState()
         
+        // Level number, punched out of the body.
         let percent = Int((fraction * 100).rounded())
         let text = NSAttributedString(string: "\(percent)", attributes: [
-            .font: UIFont.systemFont(ofSize: rect.height * 0.78, weight: .bold),
-            .foregroundColor: UIColor.black.withAlphaComponent(0.85)
+            .font: UIFont.systemFont(ofSize: rect.height * 0.72, weight: .bold),
+            .foregroundColor: UIColor.black
         ])
         let textSize = text.size()
+        context.setBlendMode(.clear)
         text.draw(at: CGPoint(x: body.midX - textSize.width / 2, y: body.midY - textSize.height / 2))
+        context.setBlendMode(.normal)
         
-        let nub = CGRect(x: rect.width - nubWidth, y: rect.height * 0.36, width: nubWidth, height: rect.height * 0.28)
+        let nub = CGRect(x: rect.width - nubSize.width, y: (rect.height - nubSize.height) / 2,
+                         width: nubSize.width, height: nubSize.height)
         UIColor.white.withAlphaComponent(0.4).setFill()
-        UIBezierPath(roundedRect: nub, cornerRadius: nubWidth / 2).fill()
+        UIBezierPath(roundedRect: nub, cornerRadius: nubSize.width / 2).fill()
     }
 }
 
