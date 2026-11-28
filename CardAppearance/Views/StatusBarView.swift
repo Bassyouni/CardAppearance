@@ -4,6 +4,7 @@
 //
 
 import UIKit
+import Network
 
 /// A fake status bar. `.classic` is the original minimal look,
 /// `.ios27` mimics the current system status bar (time, signal, Wi-Fi, battery capsule).
@@ -21,12 +22,32 @@ final class StatusBarView: UIView {
     private let classicBatteryView = BatteryView()
     private let modernBatteryView = ModernBatteryView()
     
+    private let networkMonitor = NWPathMonitor()
+    
     init(style: Style) {
         self.style = style
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         backgroundColor = .clear
         setupViews()
+        startMonitoringWifi()
+    }
+    
+    deinit {
+        networkMonitor.cancel()
+    }
+    
+    /// Like the system bar, only shows the Wi-Fi icon while the phone is actually on Wi-Fi.
+    private func startMonitoringWifi() {
+        guard style == .ios27 else { return }
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            let hasWifi = path.status == .satisfied && path.usesInterfaceType(.wifi)
+            DispatchQueue.main.async {
+                self?.wifiView.isHidden = !hasWifi
+                self?.setNeedsLayout()
+            }
+        }
+        networkMonitor.start(queue: DispatchQueue(label: "StatusBarView.network"))
     }
     
     required init?(coder: NSCoder) {
@@ -39,11 +60,12 @@ final class StatusBarView: UIView {
         
         switch style {
         case .classic:
-            timeLabel.font = .systemFont(ofSize: 15)
+            timeLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
             classicBatteryView.translatesAutoresizingMaskIntoConstraints = true
             addSubview(classicBatteryView)
         case .ios27:
-            timeLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+            // Fixed-width digits, so the time doesn't jiggle when the numbers change.
+            timeLabel.font = .monospacedDigitSystemFont(ofSize: 17, weight: .semibold)
             let wifiConfig = UIImage.SymbolConfiguration(pointSize: 16.5, weight: .semibold)
             wifiView.image = UIImage(systemName: "wifi", withConfiguration: wifiConfig)
             wifiView.tintColor = .white
@@ -75,12 +97,16 @@ final class StatusBarView: UIView {
             modernBatteryView.frame = CGRect(x: width * (1 - 0.082) - battery.width,
                                              y: centerY - battery.height / 2,
                                              width: battery.width, height: battery.height)
-            let wifiSize = wifiView.intrinsicContentSize
-            wifiView.frame = CGRect(x: modernBatteryView.frame.minX - 5.5 - wifiSize.width,
-                                    y: centerY - wifiSize.height / 2,
-                                    width: wifiSize.width, height: wifiSize.height)
+            var nextIconTrailing = modernBatteryView.frame.minX - 5.5
+            if !wifiView.isHidden {
+                let wifiSize = wifiView.intrinsicContentSize
+                wifiView.frame = CGRect(x: nextIconTrailing - wifiSize.width,
+                                        y: centerY - wifiSize.height / 2,
+                                        width: wifiSize.width, height: wifiSize.height)
+                nextIconTrailing = wifiView.frame.minX - 4.8
+            }
             let signalSize = SignalBarsView.size
-            signalView.frame = CGRect(x: wifiView.frame.minX - 4.8 - signalSize.width,
+            signalView.frame = CGRect(x: nextIconTrailing - signalSize.width,
                                       y: centerY - signalSize.height / 2,
                                       width: signalSize.width, height: signalSize.height)
         }
