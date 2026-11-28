@@ -89,7 +89,7 @@ class MagicViewController: UIViewController {
     }
     
     private func setupCardImageView() {
-        cardImageView.contentMode = .scaleAspectFill
+        cardImageView.contentMode = .scaleAspectFit
         cardImageView.isUserInteractionEnabled = true
         let leftSwipeGesture = UISwipeGestureRecognizer(target: self, action: #selector(didSwipeCardImageView))
         let rightSwipeGesture = UISwipeGestureRecognizer(target: self, action: #selector(didSwipeCardImageView))
