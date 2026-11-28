@@ -18,22 +18,29 @@ class MagicViewController: UIViewController {
     private let bottomLeadingButton = UIButton()
     private let bottomTrailingButton = UIButton()
     
-    let fakeStatusBarContainerView = UIView()
-    private let timeLabel = UILabel()
-    private let batteryView = BatteryView()
+    private let fakeStatusBar: StatusBarView
+    private var statusBarHeightConstraint: NSLayoutConstraint?
+    private let backgroundView: UIView?
     private let cardImageView = UIImageView()
     
     // MARK: - Variables
     private let viewModel: MagicViewModelInterface
     private let bag = DisposeBag()
     
+    /// Called when the user swipes up with three fingers.
+    var onOpenSettings: (() -> Void)?
+    
     override var prefersStatusBarHidden: Bool {
         return true
     }
     
     // MARK: - Initializers
-    init(viewModel: MagicViewModelInterface) {
+    init(viewModel: MagicViewModelInterface,
+         statusBarStyle: StatusBarView.Style = .classic,
+         homeScreenImage: UIImage? = nil) {
         self.viewModel = viewModel
+        self.fakeStatusBar = StatusBarView(style: statusBarStyle)
+        self.backgroundView = homeScreenImage.map { HomeScreenBackgroundView(image: $0) }
         super.init(nibName: nil, bundle: nil)
     }
     
@@ -51,7 +58,18 @@ class MagicViewController: UIViewController {
     
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        batteryView.setNeedsDisplay()
+        updateStatusBarHeight()
+    }
+    
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateStatusBarHeight()
+    }
+    
+    private func updateStatusBarHeight() {
+        // The real status bar is hidden, so the fake one takes the height of the top safe area
+        // (notch / Dynamic Island), with a minimum for devices that have none.
+        statusBarHeightConstraint?.constant = max(view.safeAreaInsets.top, 20)
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -67,25 +85,20 @@ class MagicViewController: UIViewController {
     // MARK: - Initialization
     private func setupViews() {
         view.backgroundColor = .black
+        if let backgroundView = backgroundView {
+            view.addSubview(backgroundView)
+            backgroundView.fillSuperview()
+        }
         view.addSubviews(cardImageView, topLeadingButton, topTrailingButton, bottomLeadingButton, bottomTrailingButton)
-        view.addSubviews(fakeStatusBarContainerView, batteryView)
-        fakeStatusBarContainerView.addSubviews(timeLabel, batteryView)
+        view.addSubview(fakeStatusBar)
         setupTimeLabel()
-        setupBatteryView()
         setupCardImageView()
         addTapActionsForQuadrants()
-    }
-    
-    private func setupBatteryView() {
-        batteryView.center = view.center
-        batteryView.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
-        batteryView.center = view.center
+        setupSettingsGesture()
     }
     
     private func setupTimeLabel() {
-        timeLabel.textColor = .white
-        timeLabel.font = .systemFont(ofSize: 15)
-        timeLabel.text = "\(viewModel.currentTimeHours):\(viewModel.currentTimeMinutes):10"
+        fakeStatusBar.timeLabel.text = String(format: "%02d:%02d:10", viewModel.currentTimeHours, viewModel.currentTimeMinutes)
     }
     
     private func setupCardImageView() {
@@ -97,6 +110,13 @@ class MagicViewController: UIViewController {
         rightSwipeGesture.direction = .right
         cardImageView.addGestureRecognizer(leftSwipeGesture)
         cardImageView.addGestureRecognizer(rightSwipeGesture)
+    }
+    
+    private func setupSettingsGesture() {
+        let swipe = UISwipeGestureRecognizer(target: self, action: #selector(didSwipeUpWithThreeFingers))
+        swipe.direction = .up
+        swipe.numberOfTouchesRequired = 3
+        view.addGestureRecognizer(swipe)
     }
     
     private func addTapActionsForQuadrants() {
@@ -119,18 +139,10 @@ class MagicViewController: UIViewController {
         bottomLeadingButton.anchor(leading: view.leadingAnchor, bottom: view.bottomAnchor)
         bottomTrailingButton.anchor(bottom: view.bottomAnchor, trailing: view.trailingAnchor)
     
-        fakeStatusBarContainerView.anchor(top: view.topAnchor,
-                                          leading: view.leadingAnchor,
-                                          trailing: view.trailingAnchor,
-                                          size: CGSize(width: 0, height: UIApplication.shared.statusBarFrame.height))
-        
-        timeLabel.anchor(leading: view.leadingAnchor, padding: .init(top: 0, left: 20, bottom: 0, right: 0))
-        timeLabel.centerYAnchor.constraint(equalTo: fakeStatusBarContainerView.centerYAnchor).isActive = true
-        
-        batteryView.anchor(trailing: view.trailingAnchor,
-                           padding: .init(top: 0, left: 0, bottom: 0, right: 15),
-                           size: CGSize(width: 25, height: 20))
-        batteryView.centerYAnchor.constraint(equalTo: fakeStatusBarContainerView.centerYAnchor).isActive = true
+        fakeStatusBar.anchor(top: view.topAnchor, leading: view.leadingAnchor, trailing: view.trailingAnchor)
+        let heightConstraint = fakeStatusBar.heightAnchor.constraint(equalToConstant: 54)
+        heightConstraint.isActive = true
+        statusBarHeightConstraint = heightConstraint
     }
     
     private func setupBindings() {
@@ -145,17 +157,22 @@ class MagicViewController: UIViewController {
             .observeOn(MainScheduler.instance)
             .map { [weak self] in
                 guard let self = self else { return "\($0)" }
-                let fakeTime = "\(self.viewModel.currentTimeHours):\(self.viewModel.currentTimeMinutes):\($0)"
+                let fakeTime = String(format: "%02d:%02d:%@", self.viewModel.currentTimeHours, self.viewModel.currentTimeMinutes, $0)
                 return fakeTime
             }
-            .bind(to: timeLabel.rx.text)
+            .bind(to: fakeStatusBar.timeLabel.rx.text)
             .disposed(by: bag)
     }
     
     func showCard(ofType card: CardType) {
         cardImageView.image = UIImage(named: card.imageName)
         view.bringSubviewToFront(cardImageView)
-        fakeStatusBarContainerView.isHidden = true
+        if backgroundView == nil {
+            fakeStatusBar.isHidden = true
+        } else {
+            // On the home screen look the card sits on the home screen, under the live status bar.
+            view.bringSubviewToFront(fakeStatusBar)
+        }
     }
     
     // MARK: - Actions
@@ -175,9 +192,13 @@ class MagicViewController: UIViewController {
         viewModel.didTapBottomTrailingQuadrant()
     }
     
+    @objc private func didSwipeUpWithThreeFingers() {
+        onOpenSettings?()
+    }
+    
     @objc func didSwipeCardImageView() {
         cardImageView.image = nil
         view.sendSubviewToBack(cardImageView)
-        fakeStatusBarContainerView.isHidden = false
+        fakeStatusBar.isHidden = false
     }
 }

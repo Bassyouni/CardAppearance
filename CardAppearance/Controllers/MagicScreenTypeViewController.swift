@@ -7,19 +7,20 @@
 //
 
 import UIKit
+import PhotosUI
 
 protocol MagicScreenTypeViewControllerDelegate: class {
-    func didChooseEmptyScreen()
-    func didChooseScreenWithCard()
+    func didChooseHomeScreen()
 }
 
+/// Settings screen. Opened with a three-finger swipe up on the home screen.
 final class MagicScreenTypeViewController: UIViewController {
     
     // MARK: - UI Variables
     let buttonsStackView = UIStackView()
     let titleLabel = UILabel()
-    let emptyScreenButton = UIButton()
-    let screenWithCardButton = UIButton()
+    let homeScreenButton = UIButton()
+    let chooseScreenshotButton = UIButton()
     
     // MARK: - Variables
     weak var delegate: MagicScreenTypeViewControllerDelegate?
@@ -43,15 +44,16 @@ final class MagicScreenTypeViewController: UIViewController {
     
     // MARK: - Initialization
     private func setupViews() {
+        view.backgroundColor = .black
         view.addSubview(buttonsStackView)
         buttonsStackView.addArrangedSubview(titleLabel)
-        buttonsStackView.addArrangedSubview(emptyScreenButton)
-        buttonsStackView.addArrangedSubview(screenWithCardButton)
+        buttonsStackView.addArrangedSubview(homeScreenButton)
+        buttonsStackView.addArrangedSubview(chooseScreenshotButton)
         
         configureStackView()
         configureTitleLabel()
-        configureEmptyScreenButton()
-        configureScreenWithCardButton()
+        configureHomeScreenButton()
+        configureChooseScreenshotButton()
     }
     
     private func configureStackView() {
@@ -62,49 +64,72 @@ final class MagicScreenTypeViewController: UIViewController {
     }
     
     private func configureTitleLabel() {
-        titleLabel.text = "Choose a Screen Type"
+        titleLabel.text = "Settings"
         titleLabel.font = .monospacedSystemFont(ofSize: 16, weight: .medium)
         titleLabel.textColor = .init(red: 252/255, green: 107/255, blue: 170/255, alpha: 1)
     }
-     
-    private func configureEmptyScreenButton() {
-        applyButtonAppearance(for: emptyScreenButton)
-        emptyScreenButton.setTitle("Empty Screen", for: .normal)
-        emptyScreenButton.addTarget(self, action: #selector(handleEmptyScreenButtonAction), for: .touchUpInside)
+    
+    private func configureHomeScreenButton() {
+        homeScreenButton.layer.cornerRadius = 8
+        homeScreenButton.titleLabel?.font = .monospacedSystemFont(ofSize: 16, weight: .medium)
+        homeScreenButton.backgroundColor = .init(red: 31/255, green: 31/255, blue: 36/255, alpha: 1)
+        homeScreenButton.setTitleColor(.init(red: 252/255, green: 116/255, blue: 103/255, alpha: 1), for: .normal)
+        homeScreenButton.setTitle("Home Screen", for: .normal)
+        homeScreenButton.addTarget(self, action: #selector(handleHomeScreenButtonAction), for: .touchUpInside)
     }
     
-    private func configureScreenWithCardButton() {
-        applyButtonAppearance(for: screenWithCardButton)
-        screenWithCardButton.setTitle("Screen With Card", for: .normal)
-        screenWithCardButton.addTarget(self, action: #selector(handleWithCardButtonAction), for: .touchUpInside)
+    private func configureChooseScreenshotButton() {
+        chooseScreenshotButton.titleLabel?.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        chooseScreenshotButton.setTitleColor(.init(red: 252/255, green: 107/255, blue: 170/255, alpha: 1), for: .normal)
+        chooseScreenshotButton.addTarget(self, action: #selector(handleChooseScreenshotButtonAction), for: .touchUpInside)
+        updateChooseScreenshotTitle()
     }
     
-    private func applyButtonAppearance(for button: UIButton) {
-        button.layer.cornerRadius = 8
-        button.titleLabel?.font = .monospacedSystemFont(ofSize: 16, weight: .medium)
-        button.backgroundColor = .init(red: 31/255, green: 31/255, blue: 36/255, alpha: 1)
-        button.setTitleColor(.init(red: 252/255, green: 116/255, blue: 103/255, alpha: 1), for: .normal)
+    private func updateChooseScreenshotTitle() {
+        let title = HomeScreenImageStore.hasCustomImage ? "Change my home screenshot" : "Choose my home screenshot"
+        chooseScreenshotButton.setTitle(title, for: .normal)
     }
     
     private func setupConstraints() {
-        emptyScreenButton.translatesAutoresizingMaskIntoConstraints = false
         buttonsStackView.translatesAutoresizingMaskIntoConstraints = false
+        homeScreenButton.translatesAutoresizingMaskIntoConstraints = false
+        chooseScreenshotButton.translatesAutoresizingMaskIntoConstraints = false
         
-        emptyScreenButton.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.7).isActive = true
-        emptyScreenButton.heightAnchor.constraint(equalToConstant: 50).isActive = true
+        homeScreenButton.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.7).isActive = true
+        homeScreenButton.heightAnchor.constraint(equalToConstant: 50).isActive = true
         
-        screenWithCardButton.equalWidthAndHeight(to: emptyScreenButton, multiplier: 1)
+        // Same width as the main button and taller, so the (small-text) button has a big hit area.
+        chooseScreenshotButton.widthAnchor.constraint(equalTo: homeScreenButton.widthAnchor).isActive = true
+        chooseScreenshotButton.heightAnchor.constraint(equalToConstant: 64).isActive = true
         
         buttonsStackView.centerXAnchor.constraint(equalTo: view.centerXAnchor).isActive = true
         buttonsStackView.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -20).isActive = true
     }
     
     // MARK: - Actions
-    @objc private func handleEmptyScreenButtonAction() {
-        delegate?.didChooseEmptyScreen()
+    @objc private func handleHomeScreenButtonAction() {
+        delegate?.didChooseHomeScreen()
     }
     
-    @objc private func handleWithCardButtonAction() {
-        delegate?.didChooseScreenWithCard()
+    @objc private func handleChooseScreenshotButtonAction() {
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        configuration.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+}
+
+// MARK: - PHPickerViewControllerDelegate
+extension MagicScreenTypeViewController: PHPickerViewControllerDelegate {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let provider = results.first?.itemProvider, provider.canLoadObject(ofClass: UIImage.self) else { return }
+        provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
+            guard let image = object as? UIImage else { return }
+            HomeScreenImageStore.save(image)
+            DispatchQueue.main.async { self?.updateChooseScreenshotTitle() }
+        }
     }
 }

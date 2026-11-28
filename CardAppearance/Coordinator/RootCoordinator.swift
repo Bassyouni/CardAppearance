@@ -16,24 +16,30 @@ final class RootCoordinator: Coordinator {
         self.router = router
     }
     
+    /// The app opens straight into the home screen. A three-finger swipe up opens the settings.
     func present(animated: Bool) {
-        let screenTypeVC = MagicScreenTypeViewController(delegate: self)
-        router.present(screenTypeVC, animated: false)
+        showHomeScreen(animated: false)
+    }
+    
+    private func showHomeScreen(animated: Bool) {
+        let secondsUseCase = CreateSecondsTimerUseCase(scheduler: MainScheduler.instance)
+        let viewModel = MagicViewModel(secondsUseCase: secondsUseCase)
+        let viewController = MagicViewController(viewModel: viewModel,
+                                                 statusBarStyle: .ios27,
+                                                 homeScreenImage: HomeScreenImageStore.load())
+        viewController.onOpenSettings = { [weak self] in
+            self?.showSettings()
+        }
+        router.present(viewController, animated: animated)
+    }
+    
+    private func showSettings() {
+        router.present(MagicScreenTypeViewController(delegate: self), animated: false)
     }
 }
 
 extension RootCoordinator: MagicScreenTypeViewControllerDelegate {
-    func didChooseEmptyScreen() {
-        router.present(getMagicVC(withCard: false), animated: true)
-    }
-    
-    func didChooseScreenWithCard() {
-        router.present(getMagicVC(withCard: true), animated: true)
-    }
-    
-    private func getMagicVC(withCard: Bool) -> MagicViewController {
-        let secondsUseCase = CreateSecondsTimerUseCase(scheduler: MainScheduler.instance)
-        let viewModel = MagicViewModel(secondsUseCase: secondsUseCase)
-        return withCard ? BackCardMagicVC(viewModel: viewModel) : MagicViewController(viewModel: viewModel)
+    func didChooseHomeScreen() {
+        showHomeScreen(animated: false)
     }
 }
