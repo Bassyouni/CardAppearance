@@ -104,7 +104,8 @@ class MagicViewController: UIViewController {
     }
     
     private func setupCardImageView() {
-        cardImageView.contentMode = .scaleAspectFit
+        // The card art is stretched to a true 5:7 playing card shape (some of the images are a bit narrower).
+        cardImageView.contentMode = .scaleToFill
         cardImageView.isUserInteractionEnabled = true
         let panGesture = UIPanGestureRecognizer(target: self, action: #selector(didPanCard(_:)))
         panGesture.maximumNumberOfTouches = 1 // leaves the three-finger swipe for the settings
@@ -126,7 +127,14 @@ class MagicViewController: UIViewController {
     }
     
     private func setupConstraints() {
-        cardImageView.fillSuperview(padding: .init(top: 71, left: 0, bottom: 71, right: 0))
+        let cardSize = CardDimensions.size(fitting: UIScreen.main.bounds.size)
+        cardImageView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            cardImageView.widthAnchor.constraint(equalToConstant: cardSize.width),
+            cardImageView.heightAnchor.constraint(equalToConstant: cardSize.height),
+            cardImageView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            cardImageView.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
         
         topLeadingButton.equalWidthAndHeight(to: view, multiplier: 0.5)
         topTrailingButton.equalWidthAndHeight(to: view, multiplier: 0.5)
@@ -234,10 +242,8 @@ class MagicViewController: UIViewController {
     
     /// Where the visible card is on screen after being dragged by `translation`.
     private func cardRect(translatedBy translation: CGPoint) -> CGRect? {
-        guard let image = cardImageView.image, image.size.width > 0, image.size.height > 0 else { return nil }
-        let bounds = cardImageView.bounds
-        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        guard cardImageView.image != nil else { return nil }
+        let size = cardImageView.bounds.size
         return CGRect(x: cardImageView.center.x - size.width / 2 + translation.x,
                       y: cardImageView.center.y - size.height / 2 + translation.y,
                       width: size.width, height: size.height)
